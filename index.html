@@ -1,0 +1,599 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WorldFootball Career — Simulation7-style</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06131a; --panel:#0f2a33; --muted:#9fb6c0; --accent:#06c; --accent-2:#ffb84d;
+  --glass:rgba(255,255,255,0.03);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;color:#e8fbff;background:linear-gradient(180deg,var(--bg),#042026);}
+.app{display:flex;min-height:100vh;gap:16px;padding:16px}
+.sidebar{width:260px;background:var(--panel);border-radius:12px;padding:14px;flex-shrink:0;display:flex;flex-direction:column;gap:12px}
+.brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px}
+.logo{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#004b7a);display:flex;align-items:center;justify-content:center;font-weight:800;color:white}
+.sidebtn{display:flex;gap:10px;align-items:center;padding:10px;border-radius:8px;cursor:pointer}
+.sidebtn:hover{background:rgba(255,255,255,0.02)}
+.active{background:linear-gradient(90deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01))}
+.small{font-size:12px;color:var(--muted)}
+.main{flex:1;display:flex;flex-direction:column;gap:14px}
+.header{display:flex;justify-content:space-between;align-items:center}
+.header .controls{display:flex;gap:8px;align-items:center}
+.btn{background:var(--accent);border:none;color:white;padding:10px 12px;border-radius:8px;font-weight:700;cursor:pointer}
+.btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:14px}
+.card{background:var(--panel);border-radius:12px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,0.5)}
+.topstats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{background:var(--glass);padding:10px;border-radius:10px;min-width:120px}
+.flexcol{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center}
+.leagueTable{width:100%;border-collapse:collapse}
+.leagueTable th, .leagueTable td{padding:8px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px}
+.center{display:flex;align-items:center;justify-content:center}
+.footer{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+.controls input, .controls select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+@media(max-width:900px){
+  .app{flex-direction:column;padding:10px}
+  .sidebar{width:100%;flex-direction:row;overflow:auto}
+  .grid{grid-template-columns:1fr;align-items:start}
+  .header{flex-direction:column;align-items:stretch;gap:8px}
+  .sidebar .brand{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar card">
+    <div style="display:flex;gap:12px;align-items:center">
+      <div class="logo">WF</div>
+      <div>
+        <div style="font-weight:800">WorldFootball</div>
+        <div class="small">Career Mode (Prototype)</div>
+      </div>
+    </div>
+
+    <div style="margin-top:6px">
+      <div class="sidebtn active" data-view="dashboard">Dashboard</div>
+      <div class="sidebtn" data-view="club">My Club</div>
+      <div class="sidebtn" data-view="competitions">Competitions</div>
+      <div class="sidebtn" data-view="transfers">Transfers</div>
+      <div class="sidebtn" data-view="inspector">Inspector</div>
+    </div>
+
+    <hr style="opacity:.06">
+    <div class="small muted">Quick Actions</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <button id="simulateNextBtn" class="btn">Simulate Next Match</button>
+      <button id="simulateSeasonBtn" class="btn">Simulate Season</button>
+      <button id="openTransfersBtn" class="btn secondary">Open Transfer Window</button>
+    </div>
+
+    <div style="flex:1"></div>
+    <div class="small muted center">2025 • Single-file prototype</div>
+  </aside>
+
+  <main class="main">
+    <div class="header">
+      <div>
+        <div style="font-size:20px;font-weight:800">Dashboard</div>
+        <div class="small muted" id="worldTag">Initializing...</div>
+      </div>
+      <div class="controls">
+        <label class="small muted">Countries: <input id="countryCount" type="number" min="6" max="60" value="24" style="width:70px"></label>
+        <label class="small muted">Teams/Country: <input id="teamsPerCountry" type="number" min="6" max="20" value="10" style="width:70px"></label>
+        <button id="initWorldBtn" class="btn secondary">Initialize World</button>
+        <button id="exportBtn" class="btn">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:800">Global Overview</div>
+            <div class="small muted">Quick snapshot of competitions, top clubs and recent events</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small muted">Year</div>
+            <div id="yearDisplay" style="font-weight:800">2025</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px" class="topstats">
+          <div class="stat">
+            <div class="small muted">Countries</div>
+            <div id="countryCountDisplay" style="font-weight:700">0</div>
+          </div>
+          <div class="stat">
+            <div class="small muted">Clubs</div>
+            <div id="clubCountDisplay" style="font-weight:700">0</div>
+          </div>
+          <div class="stat">
+            <div class="small muted">Competitions</div>
+            <div id="compCountDisplay" style="font-weight:700">0</div>
+          </div>
+          <div class="stat">
+            <div class="small muted">Last Winner</div>
+            <div id="lastWinnerDisplay" style="font-weight:700">—</div>
+          </div>
+        </div>
+
+        <hr style="opacity:.06;margin:12px 0">
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:220px">
+            <div style="font-weight:700">Top Clubs</div>
+            <div id="topClubs" class="small muted" style="margin-top:8px"></div>
+          </div>
+          <div style="flex:1;min-width:220px">
+            <div style="font-weight:700">Recent Events</div>
+            <div id="events" class="small muted" style="margin-top:8px"></div>
+          </div>
+        </div>
+
+        <hr style="opacity:.06;margin:12px 0">
+        <div class="small muted">Simulation Controls</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnSim1Season" class="btn">Simulate 1 Season</button>
+          <button id="btnSim4Season" class="btn">Simulate 4 Seasons</button>
+          <button id="btnSim10Season" class="btn">Simulate 10 Seasons</button>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div style="font-weight:700">Inspector</div>
+        <div class="small muted" style="margin-top:8px">Browse countries, leagues and clubs</div>
+
+        <div style="margin-top:10px">
+          <label class="small muted">Country:
+            <select id="inspectCountry"></select>
+          </label>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small muted">Club:
+            <select id="inspectClub"></select>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button id="btnShowTable" class="btn secondary">Show League Table</button>
+          <button id="btnShowClub" class="btn secondary">Show Club</button>
+        </div>
+
+        <hr style="opacity:.06;margin-top:10px">
+        <div class="small muted">Log</div>
+        <pre id="logPre" style="height:220px;overflow:auto;background:var(--glass);padding:8px;border-radius:8px;margin-top:8px">Ready.</pre>
+      </aside>
+    </div>
+
+    <div id="viewArea" class="card" style="min-height:280px;overflow:auto">
+      <!-- Dynamic content: league tables, club view, transfers, etc -->
+      <div id="welcomeView">
+        <h2 style="margin-top:0">Welcome Manager</h2>
+        <p class="small muted">Use the controls on the left to simulate matches and seasons, open transfer windows, and inspect leagues. This interface mimics a Career Mode dashboard — choose a club to manage (Inspector → select Club → Show Club) or simulate the world and inspect results.</p>
+      </div>
+    </div>
+
+    <div class="footer card small muted">Prototype — not affiliated with EA. Save / export available via CSV.</div>
+  </main>
+</div>
+
+<script>
+/* ===== Core simulation engine (based on previous prototype, extended for Career-like UI) ===== */
+
+// small helper RNG (uses Math.random; seed field preserved for future)
+function rand(){ return Math.random(); }
+function rndInt(a,b){ return Math.floor(rand()*(b-a+1))+a; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function fmt(n){ return Math.round(n*100)/100; }
+
+// world state
+let World = {
+  year:2025,
+  countries:[], // {name, code, baseStrength, coef, league:{teams:[]}}
+  clubs:[], // flat
+  competitions:[], // history
+  lastMatches: [],
+  transferLog: []
+};
+
+// generate club name
+function makeClubName(country, idx){
+  const prefixes = ["United","City","FC","Athletic","Real","Sporting","Rovers","Rangers","SC","AC","Club","Town","Wanderers","Hotspur"];
+  const cities = ["Central","Prime","Royal","North","East","South","Union","Olympic","River","Harbor","Lakes","Valley"];
+  const p = prefixes[(idx+country.length)%prefixes.length];
+  const c = cities[(idx*5+country.length)%cities.length];
+  return `${country.split(' ')[0]} ${c} ${p}`;
+}
+
+// generate roster
+function genRoster(basePower){
+  const roster=[];
+  for(let i=0;i<18;i++){
+    const rating = clamp(basePower + (rand()*10-5), 50, 98);
+    roster.push({name:"P"+Math.floor(rand()*90000+10000), rating:fmt(rating), age:rndInt(18,34)});
+  }
+  return roster;
+}
+function computePower(roster){
+  let s=0; roster.forEach(p=>s+=p.rating); return fmt(s/roster.length);
+}
+
+// initialize world
+function initWorld(count=24, teamsPer=10){
+  World = {year:2025,countries:[],clubs:[],competitions:[],lastMatches:[],transferLog:[]};
+  const sample = ["England","Spain","Italy","Germany","France","Turkey","Argentina","Brazil","Portugal","Netherlands","Belgium","Scotland","Sweden","Denmark","Mexico","USA","Japan","South Korea","Australia","Saudi Arabia","Switzerland","Greece","Poland","Austria"];
+  for(let i=0;i<count;i++){
+    const cname = sample[i%sample.length] + (i>=sample.length ? " "+(i+1) : "");
+    const baseStrength = clamp(66 + Math.round(rand()*20) - (i>8?6:0), 55, 92);
+    const country = {name:cname, code:cname.split(' ')[0].slice(0,3).toUpperCase(), baseStrength:baseStrength, coef:0, league:{teams:[]}};
+    for(let t=0;t<teamsPer;t++){
+      const base = clamp(baseStrength + Math.round(rand()*14-7) + (t===0?6:0), 50, 96);
+      const roster = genRoster(base);
+      const club = {id:World.clubs.length+1, name:makeClubName(cname,t+1), country:cname, roster, power:computePower(roster), budget:100+Math.round(rand()*200), history:{points:0,scored:0,conceded:0,wins:0,losses:0,draws:0}};
+      country.league.teams.push(club);
+      World.clubs.push(club);
+    }
+    World.countries.push(country);
+  }
+  updateDashboard();
+  log("World initialized: "+World.countries.length+" countries, "+World.clubs.length+" clubs.");
+  populateInspector();
+  showWelcome();
+}
+
+// Simple match model using Poisson-ish sampling (home advantage)
+function sampleGoals(lambda){
+  // Poisson approximate
+  let L=Math.exp(-lambda), k=0, p=1;
+  while(p>L){
+    k++;
+    p *= rand();
+    if(k>10) break;
+  }
+  return Math.max(0,k-1);
+}
+function simulateMatchScore(homePower, awayPower){
+  const base = 0.75; // lower scoring
+  const homeAdv = 0.12;
+  const diff = (homePower - awayPower) / 40; // scaled
+  const lamH = Math.max(0.05, base + homeAdv + diff*0.6 + (rand()-0.5)*0.12);
+  const lamA = Math.max(0.03, base - homeAdv - diff*0.6 + (rand()-0.5)*0.12);
+  const gH = clamp(sampleGoals(lamH),0,6);
+  const gA = clamp(sampleGoals(lamA),0,6);
+  return [gH,gA];
+}
+
+// simulate domestic double round robin
+function simulateDomestic(country){
+  const teams = country.league.teams;
+  teams.forEach(t=>t.history = {points:0,scored:0,conceded:0,wins:0,draws:0,losses:0}, t.seasonForm=[]);
+  const matches=[];
+  for(let i=0;i<teams.length;i++){
+    for(let j=i+1;j<teams.length;j++){
+      matches.push({home:teams[i],away:teams[j]});
+      matches.push({home:teams[j],away:teams[i]});
+    }
+  }
+  // shuffle lightly
+  for(let i=0;i<matches.length;i++){
+    const r = Math.floor(rand()*matches.length);
+    [matches[i],matches[r]]=[matches[r],matches[i]];
+  }
+  matches.forEach(m=>{
+    const [gh,ga]=simulateMatchScore(m.home.power,m.away.power);
+    m.score=[gh,ga];
+    m.home.history.scored += gh; m.home.history.conceded += ga;
+    m.away.history.scored += ga; m.away.history.conceded += gh;
+    if(gh>ga){ m.home.history.wins++; m.home.history.points+=3; m.away.history.losses++; }
+    else if(gh<ga){ m.away.history.wins++; m.away.history.points+=3; m.home.history.losses++; }
+    else { m.home.history.draws++; m.away.history.draws++; m.home.history.points+=1; m.away.history.points+=1; }
+    m.home.seasonForm.push({opponent:m.away.name,score:gh+"-"+ga});
+    m.away.seasonForm.push({opponent:m.home.name,score:ga+"-"+gh});
+  });
+  teams.sort((a,b)=>{
+    if(b.history.points!==a.history.points) return b.history.points - a.history.points;
+    const gdB = b.history.scored - b.history.conceded;
+    const gdA = a.history.scored - a.history.conceded;
+    if(gdB!==gdA) return gdB - gdA;
+    return b.history.scored - a.history.scored;
+  });
+  return matches;
+}
+
+// continental cup (very simple): pick champions from top countries by coef
+function simulateContinental(year){
+  const sorted = World.countries.slice().sort((a,b)=>b.coef - a.coef);
+  const clubs = [];
+  for(let c of sorted) if(c.league.teams && c.league.teams[0]) clubs.push(c.league.teams[0]);
+  const participants = clubs.slice(0,16);
+  let round = participants.slice();
+  const cupMatches=[];
+  while(round.length>1){
+    const next=[];
+    for(let i=0;i<round.length;i+=2){
+      const a=round[i], b=round[i+1];
+      const [ga,gb]=simulateMatchScore(a.power,b.power);
+      cupMatches.push({home:a.name,away:b.name,score:ga+"-"+gb});
+      const winner = ga>gb? a : (gb>ga? b : (rand()<0.5? a:b));
+      next.push(winner);
+    }
+    round = next;
+  }
+  const champ = round[0];
+  World.competitions.push({year,type:"ChampionsCup",winner:champ.name,matches:cupMatches});
+  return champ.name;
+}
+
+// transfers: basic marketplace
+function runTransfers(){
+  const transfers=[];
+  const clubs = World.clubs.slice().sort((a,b)=>b.power - a.power);
+  clubs.forEach(c=>c.budget += 10 + Math.round(rand()*60));
+  const buyers = clubs.slice(0, Math.ceil(clubs.length*0.18));
+  buyers.forEach(b=>{
+    const sellers = World.clubs.filter(s=>s.country!==b.country && s.power < b.power - 3);
+    if(sellers.length===0) return;
+    const s = sellers[Math.floor(rand()*sellers.length)];
+    if(!s.roster || s.roster.length===0) return;
+    const candidates = s.roster.filter(p=>p.rating > s.power - 6);
+    if(candidates.length===0) return;
+    const player = candidates[Math.floor(rand()*candidates.length)];
+    const price = Math.round(player.rating*2 + rand()*50);
+    if(b.budget < price) return;
+    b.budget -= price; s.budget += Math.round(price*0.6);
+    s.roster = s.roster.filter(p=>p!==player);
+    b.roster.push(player);
+    s.power = computePower(s.roster);
+    b.power = computePower(b.roster);
+    transfers.push({from:s.name,to:b.name,player:player.name,price});
+  });
+  World.transferLog.push({year:World.year,transfers});
+  return transfers;
+}
+
+// promotion/relegation simplified
+function applyPromotion(){
+  World.countries.forEach(country=>{
+    const teams = country.league.teams;
+    if(teams.length<6) return;
+    const bottom = teams.slice(-2);
+    const replacements = bottom.map((b,idx)=>{
+      const name = b.name.split(' ')[0] + " Res " + (idx+1);
+      const base = clamp(country.baseStrength - 6 + rand()*8, 45, 86);
+      const roster = genRoster(base);
+      return {id:World.clubs.length+1,name, country:country.name, roster, power:computePower(roster),budget:50,history:{},seasonForm:[]};
+    });
+    country.league.teams = teams.slice(0,teams.length-2).concat(replacements);
+    World.clubs = World.clubs.filter(c=>!bottom.includes(c)).concat(replacements);
+  });
+}
+
+// maybe world cup every 4 years
+function maybeWorldCup(){
+  if((World.year - 2026) % 4 !== 0) return;
+  const nations = World.countries.map(c=>{
+    const top = c.league.teams.slice(0,3);
+    const avg = top.reduce((s,t)=>s+t.power,0)/top.length;
+    return {country:c.name, rating:avg};
+  });
+  const parts = nations.slice().sort((a,b)=>b.rating-a.rating).slice(0,32);
+  let round = parts.slice();
+  while(round.length>1){
+    const next=[];
+    for(let i=0;i<round.length;i+=2){
+      const a=round[i], b=round[i+1];
+      const [ga,gb]=simulateMatchScore(a.rating,b.rating);
+      const winner = ga>gb? a : (gb>ga? b : (rand()<0.5? a:b));
+      next.push(winner);
+    }
+    round=next;
+  }
+  World.competitions.push({year:World.year,type:"WorldCup",winner:round[0].country});
+  log("World Cup held: winner "+round[0].country);
+}
+
+// simulate one season full
+function simulateSeason(){
+  const season = World.year;
+  World.lastMatches = [];
+  World.countries.forEach(c=>{
+    const matches = simulateDomestic(c);
+    World.lastMatches = World.lastMatches.concat(matches);
+    c.coef = (c.coef||0) + (c.league.teams[0].power / 100) * 0.45;
+  });
+  // continental
+  const champ = simulateContinental( season );
+  log("Continental champion: " + (champ||"—"));
+  // transfers
+  const trs = runTransfers();
+  // promotion
+  applyPromotion();
+  // world cup every 4 years
+  maybeWorldCup();
+  World.year++;
+  updateDashboard();
+  log("Season " + season + " simulated. Transfers: " + (trs.length));
+}
+
+// ===== UI Binding & rendering =====
+const logPre = document.getElementById('logPre');
+function log(msg){
+  const now = new Date().toLocaleTimeString();
+  logPre.textContent = `[${now}] ${msg}\n` + logPre.textContent;
+  renderTopClubs();
+}
+
+function updateDashboard(){
+  document.getElementById('yearDisplay').textContent = World.year;
+  document.getElementById('countryCountDisplay').textContent = World.countries.length;
+  document.getElementById('clubCountDisplay').textContent = World.clubs.length;
+  document.getElementById('compCountDisplay').textContent = World.competitions.length;
+  document.getElementById('worldTag').textContent = World.countries.length + " countries • " + World.clubs.length + " clubs";
+  renderTopClubs();
+  renderEvents();
+}
+
+function renderTopClubs(){
+  const top = World.clubs.slice().sort((a,b)=>b.power-a.power).slice(0,6);
+  const el = document.getElementById('topClubs');
+  el.innerHTML = "<ol style='margin:6px 0;padding-left:18px'>" + top.map(t=>`<li>${t.name} <span class='small muted'>(${t.country})</span> — ${t.power}</li>`).join('') + "</ol>";
+}
+
+function renderEvents(){
+  const ev = World.competitions.slice(-6).reverse();
+  const el = document.getElementById('events');
+  if(ev.length===0){ el.innerHTML = "<div class='small muted'>No events yet</div>"; return; }
+  el.innerHTML = "<ul style='margin:6px 0;padding-left:18px'>" + ev.map(e=>`<li>${e.year} - ${e.type} winner: ${e.winner}</li>`).join('') + "</ul>";
+}
+
+function populateInspector(){
+  const ic = document.getElementById('inspectCountry');
+  const clubSel = document.getElementById('inspectClub');
+  ic.innerHTML = "";
+  clubSel.innerHTML = "";
+  World.countries.forEach(c=>{
+    const o = document.createElement('option'); o.value=c.name; o.textContent=c.name; ic.appendChild(o);
+  });
+  // update clubs for first country
+  updateClubsForInspect();
+}
+
+function updateClubsForInspect(){
+  const cname = document.getElementById('inspectCountry').value;
+  const clubSel = document.getElementById('inspectClub');
+  clubSel.innerHTML = "";
+  const c = World.countries.find(x=>x.name===cname);
+  if(!c) return;
+  c.league.teams.forEach(t=>{
+    const o=document.createElement('option'); o.value=t.name; o.textContent=t.name; clubSel.appendChild(o);
+  });
+}
+
+document.getElementById('inspectCountry').addEventListener('change', updateClubsForInspect);
+
+function showLeagueTable(){
+  const cname = document.getElementById('inspectCountry').value;
+  const c = World.countries.find(x=>x.name===cname);
+  if(!c) return;
+  let html = `<h3>${c.name} — League Table</h3><table class='leagueTable'><tr><th>#</th><th>Team</th><th>Pts</th><th>GD</th><th>F</th><th>A</th></tr>`;
+  c.league.teams.forEach((t,i)=>{
+    const gd = (t.history.scored||0) - (t.history.conceded||0);
+    html += `<tr><td>${i+1}</td><td>${t.name}</td><td>${t.history.points||0}</td><td>${gd}</td><td>${t.history.scored||0}</td><td>${t.history.conceded||0}</td></tr>`;
+  });
+  html += "</table>";
+  document.getElementById('viewArea').innerHTML = html;
+}
+
+function showClubView(){
+  const cname = document.getElementById('inspectCountry').value;
+  const clubName = document.getElementById('inspectClub').value;
+  const club = World.clubs.find(c=>c.name===clubName);
+  if(!club) return;
+  let html = `<h3>${club.name} — ${club.country}</h3><div class='row'><div style='flex:1'><div class='small muted'>Power</div><div style='font-weight:800'>${club.power}</div></div><div style='flex:1'><div class='small muted'>Budget</div><div style='font-weight:800'>${club.budget}</div></div></div>`;
+  html += "<hr style='opacity:.06'>";
+  html += "<h4>Roster</h4><table class='leagueTable'><tr><th>Name</th><th>Rate</th><th>Age</th></tr>";
+  club.roster.forEach(p=> html += `<tr><td>${p.name}</td><td>${p.rating}</td><td>${p.age}</td></tr>`);
+  html += "</table>";
+  document.getElementById('viewArea').innerHTML = html;
+}
+
+function showWelcome(){
+  document.getElementById('viewArea').innerHTML = document.getElementById('welcomeView').outerHTML;
+}
+
+function exportCSV(){
+  const rows=[["Home","Away","H","A","CountryH","CountryA"]];
+  World.lastMatches.forEach(m=> rows.push([m.home.name,m.away.name,m.score[0],m.score[1],m.home.country,m.away.country]));
+  const csv = rows.map(r=>r.map(c=>`"${(""+c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='last-season.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+// ===== UI events binding =====
+document.getElementById('initWorldBtn').addEventListener('click',()=>{
+  const cc = parseInt(document.getElementById('countryCount').value)||24;
+  const tp = parseInt(document.getElementById('teamsPerCountry').value)||10;
+  initWorld(cc,tp);
+});
+document.getElementById('btnSim1Season').addEventListener('click', ()=>{ simulateSeason(); log("1 season simulated"); });
+document.getElementById('btnSim4Season').addEventListener('click', ()=>{ for(let i=0;i<4;i++) simulateSeason(); log("4 seasons simulated"); });
+document.getElementById('btnSim10Season').addEventListener('click', ()=>{ for(let i=0;i<10;i++) simulateSeason(); log("10 seasons simulated"); });
+document.getElementById('simulateNextBtn').addEventListener('click', ()=>{ // simulate next random match from world
+  if(World.countries.length===0){ alert("Initialize world first"); return; }
+  const c = World.countries[Math.floor(rand()*World.countries.length)];
+  const a = c.league.teams[Math.floor(rand()*c.league.teams.length)];
+  const b = c.league.teams[Math.floor(rand()*c.league.teams.length)];
+  if(a===b){ alert("No match available right now — sim a season."); return; }
+  const [gh,ga]=simulateMatchScore(a.power,b.power);
+  log(`${a.name} ${gh} - ${ga} ${b.name} (${c.name})`);
+});
+document.getElementById('simulateSeasonBtn').addEventListener('click', ()=>{ simulateSeason(); });
+document.getElementById('openTransfersBtn').addEventListener('click', ()=>{
+  const trs = runTransfers();
+  document.getElementById('viewArea').innerHTML = "<h3>Transfer Window — Recent Deals</h3>";
+  if(trs.length===0) document.getElementById('viewArea').innerHTML += "<div class='small muted'>No transfers this window.</div>";
+  else {
+    let html="<table class='leagueTable'><tr><th>From</th><th>To</th><th>Player</th><th>Price</th></tr>";
+    trs.forEach(t=> html+=`<tr><td>${t.from}</td><td>${t.to}</td><td>${t.player}</td><td>${t.price}</td></tr>`);
+    html += "</table>";
+    document.getElementById('viewArea').innerHTML += html;
+  }
+  log("Transfer window executed: "+trs.length+" deals.");
+});
+document.getElementById('exportBtn').addEventListener('click', exportCSV);
+document.getElementById('btnShowTable').addEventListener('click', showLeagueTable);
+document.getElementById('btnShowClub').addEventListener('click', showClubView);
+
+document.querySelectorAll('.sidebtn').forEach(btn=>{
+  btn.addEventListener('click',(e)=>{
+    document.querySelectorAll('.sidebtn').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    const view = btn.getAttribute('data-view');
+    if(view==='dashboard') showWelcome();
+    if(view==='club') {
+      // jump to first country/club
+      document.getElementById('inspectCountry').value = World.countries[0]?.name || "";
+      updateClubsForInspect();
+      showClubView();
+    }
+    if(view==='competitions') {
+      let html = "<h3>Competitions & History</h3>";
+      if(World.competitions.length===0) html += "<div class='small muted'>No competitions yet</div>";
+      else {
+        html += "<ul>";
+        World.competitions.slice(-20).reverse().forEach(c=> html += `<li>${c.year} • ${c.type} — winner: ${c.winner}</li>`);
+        html += "</ul>";
+      }
+      document.getElementById('viewArea').innerHTML = html;
+    }
+    if(view==='transfers') {
+      let html = "<h3>Transfer History</h3>";
+      if(World.transferLog.length===0) html += "<div class='small muted'>No transfers</div>";
+      else {
+        World.transferLog.slice(-6).reverse().forEach(t=>{
+          html += `<div class="small muted">Year ${t.year}</div>`;
+          if(t.transfers.length===0) html += "<div>No deals</div>";
+          else { html += "<table class='leagueTable'><tr><th>From</th><th>To</th><th>Player</th><th>Price</th></tr>";
+            t.transfers.forEach(tr=> html += `<tr><td>${tr.from}</td><td>${tr.to}</td><td>${tr.player}</td><td>${tr.price}</td></tr>`);
+            html += "</table>";
+          }
+        });
+      }
+      document.getElementById('viewArea').innerHTML = html;
+    }
+    if(view==='inspector') {
+      populateInspector();
+      showWelcome();
+    }
+  });
+});
+
+// initial
+initWorld(24,10);
+</script>
+</body>
+</html>
